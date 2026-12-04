@@ -10,7 +10,7 @@ load_dotenv()
 # Use Gemini or Claude if a real-looking API key is set; otherwise use free local Ollama.
 _gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 USE_GEMINI = bool(_gemini_key) and "xxxx" not in _gemini_key and len(_gemini_key) > 20
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 
 _key = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
 USE_CLAUDE = _key.startswith("sk-ant-") and "xxxx" not in _key and len(_key) > 40
