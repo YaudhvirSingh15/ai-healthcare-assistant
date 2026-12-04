@@ -10,7 +10,7 @@ load_dotenv()
 # Use Gemini or Claude if a real-looking API key is set; otherwise use free local Ollama.
 _gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 USE_GEMINI = bool(_gemini_key) and "xxxx" not in _gemini_key and len(_gemini_key) > 20
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
 
 _key = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
 USE_CLAUDE = _key.startswith("sk-ant-") and "xxxx" not in _key and len(_key) > 40
@@ -20,7 +20,10 @@ gemini_client = None
 if USE_GEMINI:
     from google import genai
 
-    gemini_client = genai.Client(api_key=_gemini_key)
+    gemini_client = genai.Client(
+        api_key=_gemini_key,
+        http_options={"api_version": "v1beta"},
+    )
 
 client = anthropic.Anthropic(api_key=_key) if USE_CLAUDE else None
  
@@ -38,15 +41,34 @@ def _source_of(doc) -> dict:
     }
  
  
+def _stream_gemini(prompt: str):
+    """Stream from Gemini, falling back across Flash aliases on transient errors."""
+    candidates = list(
+        dict.fromkeys([GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-flash-latest"])
+    )
+    last_err = None
+    for model_name in candidates:
+        emitted = False
+        try:
+            for chunk in gemini_client.models.generate_content_stream(
+                model=model_name,
+                contents=prompt,
+            ):
+                if chunk.text:
+                    emitted = True
+                    yield chunk.text
+            return
+        except Exception as err:
+            if emitted:
+                raise
+            last_err = err
+    raise last_err
+
+
 def _stream(prompt: str):
     """Yield the answer in small pieces so the UI can show it as it is written."""
     if USE_GEMINI:
-        for chunk in gemini_client.models.generate_content_stream(
-            model=GEMINI_MODEL,
-            contents=prompt,
-        ):
-            if chunk.text:
-                yield chunk.text
+        yield from _stream_gemini(prompt)
         return
 
     if USE_CLAUDE:
