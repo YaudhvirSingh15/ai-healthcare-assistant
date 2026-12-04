@@ -342,7 +342,7 @@ if prompt:
             except Exception as e:
                 text = (
                     "Couldn't get an answer. Check that you've run `python src/ingest.py` after adding PDFs to `data/`, "
-                    "and that either a real `ANTHROPIC_API_KEY` is set in `.env` or Ollama is running "
+                    "and that either `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` is set in `.env` or Ollama is running "
                     "(`ollama pull llama3.2`).\n\n"
                     f"Details:\n```\n{type(e).__name__}: {e}\n```"
                 )

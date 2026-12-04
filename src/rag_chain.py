@@ -7,11 +7,21 @@ from langchain_community.vectorstores import Chroma
  
 load_dotenv()
  
-# Use Claude only if a real-looking API key is set; otherwise use free local Ollama.
+# Use Gemini or Claude if a real-looking API key is set; otherwise use free local Ollama.
+_gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+USE_GEMINI = bool(_gemini_key) and "xxxx" not in _gemini_key and len(_gemini_key) > 20
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+
 _key = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
 USE_CLAUDE = _key.startswith("sk-ant-") and "xxxx" not in _key and len(_key) > 40
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
  
+gemini_client = None
+if USE_GEMINI:
+    from google import genai
+
+    gemini_client = genai.Client(api_key=_gemini_key)
+
 client = anthropic.Anthropic(api_key=_key) if USE_CLAUDE else None
  
 embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
@@ -30,6 +40,15 @@ def _source_of(doc) -> dict:
  
 def _stream(prompt: str):
     """Yield the answer in small pieces so the UI can show it as it is written."""
+    if USE_GEMINI:
+        for chunk in gemini_client.models.generate_content_stream(
+            model=GEMINI_MODEL,
+            contents=prompt,
+        ):
+            if chunk.text:
+                yield chunk.text
+        return
+
     if USE_CLAUDE:
         with client.messages.stream(
             model="claude-sonnet-4-6",
